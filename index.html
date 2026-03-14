@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PNG to PDF Converter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- jsPDF Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- SortableJS for drag and drop reordering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <style>
+        .drag-over {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        .sortable-ghost {
+            opacity: 0.4;
+            border: 2px dashed #3b82f6;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 font-sans">
+
+    <div class="max-w-4xl mx-auto py-10 px-4">
+        <header class="text-center mb-10">
+            <h1 class="text-3xl font-bold text-slate-900 mb-2">PNG to PDF コンバーター</h1>
+            <p class="text-slate-600">複数の画像をアップロードして、1つのPDFにまとめます。</p>
+        </header>
+
+        <!-- Upload Area -->
+        <div id="dropZone" class="border-4 border-dashed border-slate-300 rounded-2xl p-10 text-center transition-all cursor-pointer hover:border-slate-400 bg-white shadow-sm mb-8">
+            <input type="file" id="fileInput" multiple accept="image/png,image/jpeg" class="hidden">
+            <div class="space-y-4">
+                <div class="flex justify-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <div class="text-lg">
+                    <span class="font-semibold text-blue-600">ファイルを選択</span> またはドラッグ＆ドロップ
+                </div>
+                <p class="text-sm text-slate-400">PNG, JPG 形式に対応（ファイル名で自動ソートされます）</p>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div id="controls" class="hidden flex flex-col gap-6 mb-8">
+            <!-- Layout Settings -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <h3 class="text-sm font-bold text-slate-700 mb-4 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    レイアウト設定
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <label class="relative flex items-center p-3 border rounded-lg cursor-pointer hover:bg-slate-50 transition border-slate-200">
+                        <input type="radio" name="layoutMode" value="original" class="w-4 h-4 text-blue-600 focus:ring-blue-500" checked>
+                        <span class="ml-3 text-sm font-medium text-slate-700">元画像サイズ</span>
+                    </label>
+                    <label class="relative flex items-center p-3 border rounded-lg cursor-pointer hover:bg-slate-50 transition border-slate-200">
+                        <input type="radio" name="layoutMode" value="a4-portrait" class="w-4 h-4 text-blue-600 focus:ring-blue-500">
+                        <span class="ml-3 text-sm font-medium text-slate-700">A4縦にフィット</span>
+                    </label>
+                    <label class="relative flex items-center p-3 border rounded-lg cursor-pointer hover:bg-slate-50 transition border-slate-200">
+                        <input type="radio" name="layoutMode" value="a4-landscape" class="w-4 h-4 text-blue-600 focus:ring-blue-500">
+                        <span class="ml-3 text-sm font-medium text-slate-700">A4横にフィット</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                <div class="text-sm text-slate-500">
+                    合計 <span id="fileCount" class="font-bold text-slate-800">0</span> 枚の画像
+                </div>
+                <div class="flex gap-3">
+                    <button id="clearBtn" class="px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg transition">
+                        すべて削除
+                    </button>
+                    <button id="convertBtn" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-lg shadow-blue-200 transition-all flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        PDFをダウンロード
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Preview Grid -->
+        <div id="previewGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            <!-- Thumbnails will be injected here -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="text-center py-20 text-slate-400">
+            画像がまだ追加されていません。
+        </div>
+
+        <!-- Status Message -->
+        <div id="statusMessage" class="fixed bottom-6 right-6 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-800 text-white px-6 py-3 rounded-full shadow-2xl flex items-center gap-3">
+            <span id="statusText">処理中...</span>
+        </div>
+    </div>
+
+    <script>
+        const { jsPDF } = window.jspdf;
+        
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const previewGrid = document.getElementById('previewGrid');
+        const controls = document.getElementById('controls');
+        const emptyState = document.getElementById('emptyState');
+        const fileCountEl = document.getElementById('fileCount');
+        const convertBtn = document.getElementById('convertBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const statusMessage = document.getElementById('statusMessage');
+        const statusText = document.getElementById('statusText');
+
+        let imageList = [];
+
+        // Initialize Sortable for drag and drop reordering
+        new Sortable(previewGrid, {
+            animation: 150,
+            ghostClass: 'sortable-ghost',
+            onEnd: function() {
+                const newOrder = Array.from(previewGrid.children).map(el => el.dataset.id);
+                const reorderedList = newOrder.map(id => imageList.find(img => img.id === id));
+                imageList = reorderedList;
+            }
+        });
+
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drag-over');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        async function handleFiles(files) {
+            // Filter and sort files by name (Natural Sort)
+            const validFiles = Array.from(files)
+                .filter(file => file.type.startsWith('image/'))
+                .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+            
+            if (validFiles.length === 0) return;
+
+            showStatus('画像を読み込み中...');
+
+            const loadedImages = [];
+
+            // Use Promise.all to handle batch loading sequentially following the sorted order
+            for (const file of validFiles) {
+                const imgData = await loadImage(file);
+                if (imgData) {
+                    loadedImages.push(imgData);
+                }
+            }
+
+            imageList = [...imageList, ...loadedImages];
+            renderPreviews();
+            hideStatus();
+        }
+
+        function loadImage(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        resolve({
+                            id: Math.random().toString(36).substr(2, 9),
+                            src: e.target.result,
+                            name: file.name,
+                            width: img.width,
+                            height: img.height
+                        });
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function renderPreviews() {
+            previewGrid.innerHTML = '';
+            
+            if (imageList.length > 0) {
+                controls.classList.remove('hidden');
+                emptyState.classList.add('hidden');
+                fileCountEl.textContent = imageList.length;
+            } else {
+                controls.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+            }
+
+            imageList.forEach((imgData) => {
+                const item = document.createElement('div');
+                item.className = 'relative group bg-white p-2 rounded-lg shadow-sm border border-slate-200 cursor-move';
+                item.dataset.id = imgData.id;
+                
+                item.innerHTML = `
+                    <div class="aspect-square rounded overflow-hidden bg-slate-100 flex items-center justify-center">
+                        <img src="${imgData.src}" class="max-w-full max-h-full object-contain">
+                    </div>
+                    <div class="mt-2 text-xs truncate text-slate-500 px-1" title="${imgData.name}">${imgData.name}</div>
+                    <button class="remove-btn absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition shadow-lg hover:bg-red-600" data-id="${imgData.id}">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                `;
+                
+                item.querySelector('.remove-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const id = e.currentTarget.dataset.id;
+                    imageList = imageList.filter(img => img.id !== id);
+                    renderPreviews();
+                });
+
+                previewGrid.appendChild(item);
+            });
+        }
+
+        clearBtn.addEventListener('click', () => {
+            if (confirm('すべての画像を削除しますか？')) {
+                imageList = [];
+                renderPreviews();
+            }
+        });
+
+        convertBtn.addEventListener('click', async () => {
+            if (imageList.length === 0) return;
+
+            const layoutMode = document.querySelector('input[name="layoutMode"]:checked').value;
+            showStatus('PDFを作成しています...');
+            
+            try {
+                let pdf;
+                
+                for (let i = 0; i < imageList.length; i++) {
+                    const imgData = imageList[i];
+                    
+                    if (layoutMode === 'original') {
+                        const orientation = imgData.width > imgData.height ? 'l' : 'p';
+                        if (i === 0) {
+                            pdf = new jsPDF({
+                                orientation: orientation,
+                                unit: 'px',
+                                format: [imgData.width, imgData.height]
+                            });
+                        } else {
+                            pdf.addPage([imgData.width, imgData.height], orientation);
+                        }
+                        pdf.addImage(imgData.src, 'PNG', 0, 0, imgData.width, imgData.height);
+
+                    } else {
+                        const isPortrait = layoutMode === 'a4-portrait';
+                        const format = 'a4';
+                        const orientation = isPortrait ? 'p' : 'l';
+
+                        if (i === 0) {
+                            pdf = new jsPDF(orientation, 'mm', format);
+                        } else {
+                            pdf.addPage(format, orientation);
+                        }
+
+                        const pageWidth = pdf.internal.pageSize.getWidth();
+                        const pageHeight = pdf.internal.pageSize.getHeight();
+
+                        const ratio = imgData.width / imgData.height;
+                        let drawWidth = pageWidth;
+                        let drawHeight = pageWidth / ratio;
+
+                        if (drawHeight > pageHeight) {
+                            drawHeight = pageHeight;
+                            drawWidth = pageHeight * ratio;
+                        }
+
+                        const x = (pageWidth - drawWidth) / 2;
+                        const y = (pageHeight - drawHeight) / 2;
+
+                        pdf.addImage(imgData.src, 'PNG', x, y, drawWidth, drawHeight);
+                    }
+                }
+
+                pdf.save('converted_images.pdf');
+                showStatus('完了しました！', 3000);
+            } catch (err) {
+                console.error(err);
+                showStatus('エラーが発生しました。', 5000);
+            }
+        });
+
+        function showStatus(text, duration = 0) {
+            statusText.textContent = text;
+            statusMessage.classList.remove('translate-y-20', 'opacity-0');
+            statusMessage.classList.add('translate-y-0', 'opacity-100');
+
+            if (duration > 0) {
+                setTimeout(hideStatus, duration);
+            }
+        }
+
+        function hideStatus() {
+            statusMessage.classList.add('translate-y-20', 'opacity-0');
+            statusMessage.classList.remove('translate-y-0', 'opacity-100');
+        }
+    </script>
+</body>
+</html>
